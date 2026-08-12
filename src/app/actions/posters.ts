@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { AssetService } from "@/lib/services/asset.service";
 import { BrandService } from "@/lib/services/brand.service";
 import { GeminiProvider } from "@/lib/ai/gemini";
+import { renderPoster } from "@/lib/services/rendering.service";
 
 export async function generatePosterAction(formData: FormData) {
   try {
@@ -23,6 +24,10 @@ export async function generatePosterAction(formData: FormData) {
     
     if (!content || !brandId) {
       throw new Error("Missing content or brand selection");
+    }
+
+    if (content.length > 1500) {
+      throw new Error("Content is too long. Please limit your input to 1500 characters or less.");
     }
 
     // 2. Fetch Brand to ensure ownership and get default logo
@@ -84,15 +89,78 @@ export async function generatePosterAction(formData: FormData) {
 
       if (specError) throw new Error("Failed to save design spec: " + specError.message);
 
+      // 6. Image Search Phase
+      const selectedImages: Array<{
+        url: string;
+        source: string;
+        photographer?: string;
+        pexels_id?: string | number;
+        role: string;
+      }> = [];
+      let needsAiGeneration = false;
+
+      if (designSpec.imageRequirements.needsBackground || designSpec.imageRequirements.needsCutout) {
+        try {
+          const { PexelsProvider } = await import("@/lib/images/pexels");
+          const { ImageSearchService } = await import("@/lib/services/image-search.service");
+          
+          const pexelsProvider = new PexelsProvider();
+          const imageSearchService = new ImageSearchService(pexelsProvider);
+
+          const bestImage = await imageSearchService.findBestImage(designSpec);
+
+          if (bestImage) {
+            selectedImages.push({
+              url: bestImage.url,
+              source: 'pexels',
+              photographer: bestImage.photographer,
+              pexels_id: bestImage.id,
+              role: designSpec.imageRequirements.needsBackground ? 'background' : 'hero'
+            });
+          } else {
+            // Fallback state if no image found
+            needsAiGeneration = true;
+          }
+        } catch (imageErr) {
+          console.error("Image search failed, falling back to AI generation later:", imageErr);
+          needsAiGeneration = true; // DO NOT fail the whole pipeline
+        }
+      }
+
+      // 7. Initialize Poster Generation record for Phase 8
+      const renderingData = needsAiGeneration ? { needs_ai_generation: true } : {};
+      
+      const { error: genError } = await supabase
+        .from('poster_generations')
+        .insert({
+          poster_job_id: job.id,
+          design_spec_id: specRecord.id,
+          logo_asset_id: finalLogoAssetId,
+          selected_images: selectedImages,
+          rendering_data: renderingData
+        });
+
+      if (genError) throw new Error("Failed to create poster generation record: " + genError.message);
+
       // Update Job status to 'designing' (ready for rendering phase)
       await supabase
         .from('poster_jobs')
         .update({ 
           status: 'designing',
-          progress_message: 'Design specification created. Preparing for rendering.',
-          progress_percent: 25
+          progress_message: 'Image assets collected. Preparing for rendering.',
+          progress_percent: 50
         })
         .eq('id', job.id);
+
+      // Phase 8: Trigger rendering as a background task.
+      // We intentionally do NOT await this so the user gets an immediate response.
+      renderPoster(job.id)
+        .then(() => {
+          console.log(`[Phase 8] Poster rendering completed for job ${job.id}`);
+        })
+        .catch((renderErr) => {
+          console.error(`[Phase 8] Poster rendering failed for job ${job.id}:`, renderErr);
+        });
 
       revalidatePath("/dashboard");
       revalidatePath("/history");

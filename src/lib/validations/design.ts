@@ -6,7 +6,11 @@ export const designSpecificationSchema = z.object({
     subheadline: z.string().optional().describe("Supporting text below or near the headline"),
     offer: z.string().optional().describe("Specific offer, price, or value proposition (e.g., '50% Off', 'Join Now')"),
     cta: z.string().optional().describe("Call to Action (e.g., 'Visit Website', 'Call Us Today')"),
-    body: z.string().optional().describe("Any additional body copy or informational text")
+    body: z.string().optional().describe("Any additional body copy or informational text"),
+    features: z.array(z.object({
+      title: z.string(),
+      description: z.string()
+    })).optional().describe("3-4 key benefits/features. Omit if not applicable.")
   }),
   design: z.object({
     purpose: z.string().describe("The primary goal of the poster (e.g., 'Promote a sale', 'Announce an event')"),

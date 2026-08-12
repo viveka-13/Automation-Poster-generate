@@ -24,7 +24,7 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="fixed inset-y-0 left-0 w-[var(--sidebar-width)] bg-[var(--color-sidebar-bg)] border-r border-[var(--color-border)] z-40 hidden md:flex md:flex-col">
+    <aside className="fixed inset-y-0 left-0 w-64 bg-[var(--color-sidebar-bg)] border-r border-[var(--color-border)] z-40 hidden md:flex md:flex-col">
       {/* Logo Area */}
       <div className="h-16 flex items-center px-6 border-b border-white/10">
         <Link href="/dashboard" className="flex items-center gap-2 group">

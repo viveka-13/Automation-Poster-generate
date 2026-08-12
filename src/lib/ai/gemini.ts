@@ -41,9 +41,12 @@ Accent Color: ${brandContext.accent_color || 'Not provided'}
 `;
 
     const response = await this.ai.models.generateContent({
-      model: 'gemini-3.6-flash',
+      model: 'gemini-flash-latest',
       contents: prompt,
       config: {
+        systemInstruction: "You are an AI that strictly returns concise JSON. CRITICAL RULES: 1. Keep all text strings under 100 characters. 2. NEVER repeat the same word consecutively. 3. Be concise and professional.",
+        maxOutputTokens: 4000,
+        temperature: 0.7,
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
@@ -55,7 +58,18 @@ Accent Color: ${brandContext.accent_color || 'Not provided'}
                 subheadline: { type: Type.STRING },
                 offer: { type: Type.STRING },
                 cta: { type: Type.STRING },
-                body: { type: Type.STRING }
+                body: { type: Type.STRING },
+                features: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      description: { type: Type.STRING }
+                    },
+                    required: ["title", "description"]
+                  }
+                }
               },
               required: ["headline"]
             },
@@ -106,18 +120,40 @@ Accent Color: ${brandContext.accent_color || 'Not provided'}
       }
     });
 
-    const textResponse = response.text;
+    let textResponse = response.text;
     if (!textResponse) {
-      throw new Error("Gemini returned an empty response.");
+      console.error("Gemini full empty response:", JSON.stringify(response, null, 2));
+      throw new Error("Gemini returned an empty response. Check server terminal for full details (safety block or model error).");
     }
+
+    // Clean up markdown wrapping if present
+    textResponse = textResponse.replace(/^```json\s*/, '').replace(/\s*```$/, '').trim();
 
     try {
       const parsedJson = JSON.parse(textResponse);
       const validated = designSpecificationSchema.parse(parsedJson);
       return validated;
-    } catch (error) {
-      console.error("Failed to parse or validate Gemini JSON response:", textResponse);
-      throw new Error("AI generated invalid design specification structure.");
+    } catch (error: unknown) {
+      console.error("Failed to parse or validate Gemini JSON response:");
+      
+      let errorMessage = "AI generated invalid design specification structure.";
+      
+      const err = error as Record<string, unknown>;
+      
+      if (err.issues && Array.isArray(err.issues)) {
+        console.error("Zod Validation Issues:", JSON.stringify(err.issues, null, 2));
+        errorMessage = "Validation error: " + err.issues.map((i: Record<string, unknown>) => `${Array.isArray(i.path) ? i.path.join('.') : ''}: ${i.message}`).join(", ");
+      } else if (error instanceof Error) {
+        console.error(error);
+        errorMessage = "JSON Parse error: " + error.message;
+      }
+      
+      const truncatedText = textResponse.length > 500 
+        ? textResponse.substring(0, 500) + "... [TRUNCATED]" 
+        : textResponse;
+        
+      console.error("Raw text was:", truncatedText);
+      throw new Error(errorMessage);
     }
   }
 }

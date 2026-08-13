@@ -27,28 +27,53 @@ async function loadFont(): Promise<ArrayBuffer> {
   return fontCache;
 }
 
-// ─── Image Processing ────────────────────────────────────
+interface ImageOptimizeOptions {
+  width?: number;
+  height?: number;
+  format?: 'png' | 'jpeg';
+}
 
 /**
- * Fetch an image URL and convert it to a Base64 PNG using Sharp.
- * This guarantees Satori receives a supported image format (PNG),
- * preventing crashes from WebP or AVIF images served by CDNs.
+ * Fetch an image URL, resize/compress it using Sharp, and convert it to a Base64 URL.
+ * This prevents massive high-res images from blowing up the SVG XML size past Satori's 10MB limit.
  */
-async function getBase64PngUrl(url: string | undefined): Promise<string | undefined> {
+async function getBase64ImageUrl(
+  url: string | undefined,
+  options: ImageOptimizeOptions = {}
+): Promise<string | undefined> {
   if (!url) return undefined;
   try {
     const res = await fetch(url);
     if (!res.ok) return undefined;
     const arrayBuffer = await res.arrayBuffer();
     
-    // Convert to PNG buffer using sharp
-    const pngBuffer = await sharp(arrayBuffer).png().toBuffer();
+    let pipeline = sharp(arrayBuffer);
     
-    // Create data URL
-    const base64 = pngBuffer.toString("base64");
-    return `data:image/png;base64,${base64}`;
+    // Resize if requested
+    if (options.width || options.height) {
+      pipeline = pipeline.resize({
+        width: options.width,
+        height: options.height,
+        fit: "cover",
+        withoutEnlargement: true,
+      });
+    }
+
+    // Compress based on format
+    const format = options.format || 'png';
+    let mimeType = 'image/png';
+    if (format === 'jpeg') {
+      pipeline = pipeline.jpeg({ quality: 80 });
+      mimeType = 'image/jpeg';
+    } else {
+      pipeline = pipeline.png({ compressionLevel: 9 });
+    }
+
+    const buffer = await pipeline.toBuffer();
+    const base64 = buffer.toString("base64");
+    return `data:${mimeType};base64,${base64}`;
   } catch (err) {
-    console.error("Failed to convert image to PNG base64:", err);
+    console.error("Failed to convert/optimize image to base64:", err);
     return url; // fallback to original URL
   }
 }
@@ -140,7 +165,11 @@ export async function renderPoster(jobId: string): Promise<void> {
 
     if (genErr || !genRow) throw new Error("Poster generation record not found: " + (genErr?.message || "unknown"));
 
-    // 5. Resolve logo URL
+    // 5. Resolve dimensions
+    const platformKey = job.platform || "instagram_portrait";
+    const dims = PLATFORM_DIMENSIONS[platformKey] || { width: job.requested_width || 1080, height: job.requested_height || 1350 };
+
+    // 6. Resolve logo URL (resizing to max-width 300 to keep it lightweight)
     let logoUrl: string | undefined;
     if (genRow.logo_asset_id) {
       const { data: logoAsset } = await supabase
@@ -148,14 +177,18 @@ export async function renderPoster(jobId: string): Promise<void> {
         .select("file_url")
         .eq("id", genRow.logo_asset_id)
         .single();
-      logoUrl = await getBase64PngUrl(logoAsset?.file_url || undefined);
+      logoUrl = await getBase64ImageUrl(logoAsset?.file_url || undefined, { width: 300, format: 'png' });
     }
 
-    // 6. Resolve background image URL from selected_images
+    // 7. Resolve background image URL from selected_images (resizing to fit canvas and converting to highly-compressed JPEG)
     let backgroundImageUrl: string | undefined;
     const selectedImages = genRow.selected_images as Array<{ url?: string }> | null;
     if (selectedImages && selectedImages.length > 0 && selectedImages[0].url) {
-      backgroundImageUrl = await getBase64PngUrl(selectedImages[0].url);
+      backgroundImageUrl = await getBase64ImageUrl(selectedImages[0].url, {
+        width: dims.width,
+        height: dims.height,
+        format: 'jpeg'
+      });
     }
 
     // Check for the needs_ai_generation flag
@@ -167,21 +200,19 @@ export async function renderPoster(jobId: string): Promise<void> {
       );
     }
 
-    // 7. Resolve dimensions
-    const platformKey = job.platform || "instagram_portrait";
-    const dims = PLATFORM_DIMENSIONS[platformKey] || { width: job.requested_width || 1080, height: job.requested_height || 1350 };
-
     // 8. Build the RenderPosterInput
     const brand = Array.isArray(job.brands) ? job.brands[0] : job.brands;
     
     // Parse contact_info if it's a JSON string or object
     let phone: string | undefined;
+    let email: string | undefined;
     try {
       if (brand?.contact_info) {
         const ci = typeof brand.contact_info === 'string' 
           ? JSON.parse(brand.contact_info) 
           : brand.contact_info;
         phone = ci.phone;
+        email = ci.email;
       }
     } catch(e) {}
 
@@ -197,6 +228,7 @@ export async function renderPoster(jobId: string): Promise<void> {
         accentColor: brand?.accent_color || "#e94560",
         website: brand?.website || undefined,
         phone,
+        email,
       },
       logoUrl,
       backgroundImageUrl,

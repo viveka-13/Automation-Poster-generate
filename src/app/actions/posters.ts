@@ -75,7 +75,38 @@ export async function generatePosterAction(formData: FormData) {
     // 5. Run AI Creative Director Analysis
     try {
       const aiProvider = new GeminiProvider();
-      const designSpec = await aiProvider.generateDesignSpec(content, brand, platform);
+      
+      // Retry up to 3 times with exponential backoff — handles 503 overload + malformed JSON
+      const MAX_RETRIES = 3;
+      let designSpec;
+      let lastAiError: unknown;
+      for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        try {
+          designSpec = await aiProvider.generateDesignSpec(content, brand, platform);
+          break; // success
+        } catch (retryErr) {
+          lastAiError = retryErr;
+          const errMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+          console.warn(`[AI] Attempt ${attempt}/${MAX_RETRIES} failed: ${errMsg}`);
+          
+          if (attempt < MAX_RETRIES) {
+            // Exponential backoff: 2s, 4s, 8s
+            const delay = Math.pow(2, attempt) * 1000;
+            console.log(`[AI] Retrying in ${delay / 1000}s...`);
+            await new Promise(r => setTimeout(r, delay));
+          }
+        }
+      }
+      if (!designSpec) {
+        // Provide a user-friendly error message
+        const rawMsg = lastAiError instanceof Error ? lastAiError.message : String(lastAiError);
+        const isOverloaded = rawMsg.includes("503") || rawMsg.includes("UNAVAILABLE") || rawMsg.includes("high demand") || rawMsg.includes("overloaded");
+        
+        if (isOverloaded) {
+          throw new Error("The AI service (Gemini) is temporarily overloaded due to high demand. Please wait 1-2 minutes and try again.");
+        }
+        throw lastAiError ?? new Error("AI analysis failed after retries");
+      }
 
       // Save the specification to the DB
       const { data: specRecord, error: specError } = await supabase

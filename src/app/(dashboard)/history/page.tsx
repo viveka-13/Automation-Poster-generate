@@ -119,6 +119,7 @@ export default async function HistoryPage() {
                       src={generation.final_url!} 
                       alt="Generated poster"
                       fill
+                      unoptimized={true}
                       className="object-cover"
                       sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                     />

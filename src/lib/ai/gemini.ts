@@ -23,7 +23,6 @@ export class GeminiProvider implements AIProvider {
     const prompt = `
 You are an expert Creative Director and Senior Graphic Designer. 
 Your task is to analyze the user's request and their brand identity, and output a highly structured design specification for an automated poster rendering system.
-You MUST output valid JSON matching the exact schema provided.
 
 USER'S CONTENT REQUEST:
 ${content}
@@ -38,122 +37,130 @@ Description: ${brandContext.description || 'Not provided'}
 Primary Color: ${brandContext.primary_color || 'Not provided'}
 Secondary Color: ${brandContext.secondary_color || 'Not provided'}
 Accent Color: ${brandContext.accent_color || 'Not provided'}
+
+CRITICAL INSTRUCTION: You MUST output ONLY valid JSON matching this exact structure. Do not include any other text.
+{
+  "content": {
+    "headline": "Main headline (5-8 words max)",
+    "subheadline": "Supporting text (8-12 words max)",
+    "offer": "Short offer text like '30% OFF' (1-3 words max)",
+    "cta": "Button text like 'SHOP NOW' (1-3 words max)",
+    "body": "Short description (2-3 short lines, max 160 characters)",
+    "features": [
+      { 
+        "title": "Feature title (3-5 words max)", 
+        "description": "Short description (8-12 words max)" 
+      }
+    ]
+  },
+  "design": {
+    "purpose": "Promote sale",
+    "audience": "Target demographic",
+    "industry": "Retail",
+    "theme": "Modern",
+    "mood": "Energetic",
+    "visualStyle": "Clean",
+    "colorPalette": ["#000000"],
+    "visualKeywords": ["keyword1", "keyword2"],
+    "typographyStyle": "Bold",
+    "composition": "Centered",
+    "informationHierarchy": ["Headline", "Image"]
+  },
+  "layoutType": "center_focused",
+  "imageRequirements": {
+    "needsBackground": true,
+    "needsCutout": false,
+    "description": "Description of the required background image"
+  }
+}
 `;
 
     const response = await this.ai.models.generateContent({
       model: 'gemini-flash-latest',
       contents: prompt,
       config: {
-        systemInstruction: "You are an AI that strictly returns concise JSON. CRITICAL RULES: 1. Keep all text strings under 100 characters. 2. NEVER repeat the same word consecutively. 3. Be concise and professional.",
-        maxOutputTokens: 4000,
-        temperature: 0.7,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            content: {
-              type: Type.OBJECT,
-              properties: {
-                headline: { type: Type.STRING },
-                subheadline: { type: Type.STRING },
-                offer: { type: Type.STRING },
-                cta: { type: Type.STRING },
-                body: { type: Type.STRING },
-                features: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      title: { type: Type.STRING },
-                      description: { type: Type.STRING }
-                    },
-                    required: ["title", "description"]
-                  }
-                }
-              },
-              required: ["headline"]
-            },
-            design: {
-              type: Type.OBJECT,
-              properties: {
-                purpose: { type: Type.STRING },
-                audience: { type: Type.STRING },
-                industry: { type: Type.STRING },
-                theme: { type: Type.STRING },
-                mood: { type: Type.STRING },
-                visualStyle: { type: Type.STRING },
-                colorPalette: { type: Type.ARRAY, items: { type: Type.STRING } },
-                visualKeywords: { type: Type.ARRAY, items: { type: Type.STRING } },
-                typographyStyle: { type: Type.STRING },
-                composition: { type: Type.STRING },
-                informationHierarchy: { type: Type.ARRAY, items: { type: Type.STRING } }
-              },
-              required: [
-                "purpose", "audience", "industry", "theme", "mood", 
-                "visualStyle", "colorPalette", "visualKeywords", 
-                "typographyStyle", "composition", "informationHierarchy"
-              ]
-            },
-            layoutType: {
-              type: Type.STRING,
-              enum: [
-                "center_focused",
-                "split_horizontal",
-                "split_vertical",
-                "grid",
-                "asymmetric",
-                "border_frame"
-              ]
-            },
-            imageRequirements: {
-              type: Type.OBJECT,
-              properties: {
-                needsBackground: { type: Type.BOOLEAN },
-                needsCutout: { type: Type.BOOLEAN },
-                description: { type: Type.STRING }
-              },
-              required: ["needsBackground", "needsCutout", "description"]
-            }
-          },
-          required: ["content", "design", "layoutType", "imageRequirements"]
-        }
+        systemInstruction: "You are an AI that strictly returns concise JSON. NEVER loop or repeat phrases. Keep all strings short. STRICT LIMITS: Headline (5-8 words), Subheadline (8-12 words), Body/Description (max 160 chars), Features (exactly 4 items, titles 3-5 words, descriptions 8-12 words), CTA (1-3 words).",
+        maxOutputTokens: 2000,
+        temperature: 0.2,
+        responseMimeType: "application/json"
       }
     });
 
-    let textResponse = response.text;
-    if (!textResponse) {
-      console.error("Gemini full empty response:", JSON.stringify(response, null, 2));
-      throw new Error("Gemini returned an empty response. Check server terminal for full details (safety block or model error).");
+    const parsed = this.extractAndParseJson(response.text);
+    const validated = designSpecificationSchema.parse(parsed);
+    return validated;
+  }
+
+  /**
+   * Robustly extract and parse JSON from a Gemini response string.
+   * Handles markdown wrapping, trailing commas, unescaped newlines,
+   * truncated output, and other common LLM quirks.
+   */
+  private extractAndParseJson(raw: string | undefined): Record<string, unknown> {
+    if (!raw || raw.trim().length === 0) {
+      throw new Error("Gemini returned an empty response.");
     }
 
-    // Clean up markdown wrapping if present
-    textResponse = textResponse.replace(/^```json\s*/, '').replace(/\s*```$/, '').trim();
+    // 1. Strip markdown code fences and preamble
+    let text = raw;
+    // Remove ```json ... ``` wrapping
+    text = text.replace(/^[\s\S]*?```(?:json)?\s*\n?/i, "");
+    text = text.replace(/\n?\s*```[\s\S]*$/, "");
 
-    try {
-      const parsedJson = JSON.parse(textResponse);
-      const validated = designSpecificationSchema.parse(parsedJson);
-      return validated;
-    } catch (error: unknown) {
-      console.error("Failed to parse or validate Gemini JSON response:");
-      
-      let errorMessage = "AI generated invalid design specification structure.";
-      
-      const err = error as Record<string, unknown>;
-      
-      if (err.issues && Array.isArray(err.issues)) {
-        console.error("Zod Validation Issues:", JSON.stringify(err.issues, null, 2));
-        errorMessage = "Validation error: " + err.issues.map((i: Record<string, unknown>) => `${Array.isArray(i.path) ? i.path.join('.') : ''}: ${i.message}`).join(", ");
-      } else if (error instanceof Error) {
-        console.error(error);
-        errorMessage = "JSON Parse error: " + error.message;
+    // 2. Extract the outermost { ... } block
+    const firstBrace = text.indexOf("{");
+    const lastBrace = text.lastIndexOf("}");
+    if (firstBrace === -1) {
+      throw new Error("No JSON object found in Gemini response.");
+    }
+    text = text.substring(firstBrace, lastBrace !== -1 ? lastBrace + 1 : undefined);
+
+    // 3. If the JSON was truncated (no closing brace), try to close it
+    if (lastBrace === -1 || lastBrace < firstBrace) {
+      // Count unclosed braces / brackets and close them
+      let braces = 0;
+      let brackets = 0;
+      let inString = false;
+      let escape = false;
+      for (const ch of text) {
+        if (escape) { escape = false; continue; }
+        if (ch === "\\") { escape = true; continue; }
+        if (ch === '"') { inString = !inString; continue; }
+        if (inString) continue;
+        if (ch === "{") braces++;
+        if (ch === "}") braces--;
+        if (ch === "[") brackets++;
+        if (ch === "]") brackets--;
       }
-      
-      const truncatedText = textResponse.length > 500 
-        ? textResponse.substring(0, 500) + "... [TRUNCATED]" 
-        : textResponse;
-        
-      console.error("Raw text was:", truncatedText);
-      throw new Error(errorMessage);
+      while (brackets > 0) { text += "]"; brackets--; }
+      while (braces > 0) { text += "}"; braces--; }
+    }
+
+    // 4. Fix common JSON errors
+    // Remove trailing commas before } or ]
+    text = text.replace(/,\s*([\]}])/g, "$1");
+    // Remove control characters inside strings (unescaped newlines etc.)
+    text = text.replace(/[\x00-\x1f](?=[^"]*")/g, " ");
+
+    // 5. Try to parse
+    try {
+      return JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      // 6. Second-pass: more aggressive cleanup
+      // Replace single quotes used as string delimiters (rare but happens)
+      // Remove any non-printable chars globally
+      text = text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "");
+
+      try {
+        return JSON.parse(text) as Record<string, unknown>;
+      } catch (finalErr) {
+        const preview = text.length > 600 ? text.substring(0, 600) + "…[TRUNCATED]" : text;
+        console.error("[GeminiProvider] Failed to parse JSON after repair. Preview:", preview);
+        throw new Error(
+          "AI returned malformed JSON that could not be repaired. Please try generating again. " +
+          (finalErr instanceof Error ? finalErr.message : "")
+        );
+      }
     }
   }
 }

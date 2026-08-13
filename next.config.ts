@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Allow images from external sources used by the poster generation pipeline
   images: {
+    dangerouslyAllowLocalIP: true,
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: 'https',

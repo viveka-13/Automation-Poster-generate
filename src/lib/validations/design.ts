@@ -13,30 +13,39 @@ export const designSpecificationSchema = z.object({
     })).optional().describe("3-4 key benefits/features. Omit if not applicable.")
   }),
   design: z.object({
-    purpose: z.string().describe("The primary goal of the poster (e.g., 'Promote a sale', 'Announce an event')"),
-    audience: z.string().describe("The target demographic for this poster"),
-    industry: z.string().describe("The industry this poster belongs to"),
-    theme: z.string().describe("The overarching theme (e.g., 'Modern Minimalist', 'Retro', 'Corporate')"),
-    mood: z.string().describe("The emotional tone (e.g., 'Exciting', 'Trustworthy', 'Playful')"),
-    visualStyle: z.string().describe("The specific aesthetic style"),
-    colorPalette: z.array(z.string()).describe("Array of hex colors or color names to use if brand colors are not sufficient"),
-    visualKeywords: z.array(z.string()).describe("Keywords for searching or generating background images/assets"),
-    typographyStyle: z.string().describe("Recommendation for fonts (e.g., 'Bold Sans-Serif', 'Elegant Serif')"),
-    composition: z.string().describe("Suggested layout structure (e.g., 'Centered text over full-bleed image', 'Split screen')"),
-    informationHierarchy: z.array(z.string()).describe("Ranked list of elements by visual importance (e.g., ['Headline', 'Image', 'Offer', 'Logo'])")
+    purpose: z.string().optional().default("Promotional").describe("The primary goal of the poster"),
+    audience: z.string().optional().default("General").describe("The target demographic for this poster"),
+    industry: z.string().optional().default("General").describe("The industry this poster belongs to"),
+    theme: z.string().optional().default("Modern").describe("The overarching theme"),
+    mood: z.string().optional().default("Professional").describe("The emotional tone"),
+    visualStyle: z.string().optional().default("Clean").describe("The specific aesthetic style"),
+    colorPalette: z.array(z.string()).optional().default([]).describe("Array of hex colors"),
+    visualKeywords: z.array(z.string()).optional().default([]).describe("Keywords for searching background images"),
+    typographyStyle: z.string().optional().default("Bold Sans-Serif").describe("Font recommendation"),
+    composition: z.string().optional().default("Full-bleed hero").describe("Suggested layout structure"),
+    informationHierarchy: z.array(z.string()).optional().default([]).describe("Ranked list of elements by visual importance")
+  }).default({
+    purpose: "Promotional",
+    audience: "General",
+    industry: "General",
+    theme: "Modern",
+    mood: "Professional",
+    visualStyle: "Clean",
+    colorPalette: [],
+    visualKeywords: [],
+    typographyStyle: "Bold Sans-Serif",
+    composition: "Full-bleed hero",
+    informationHierarchy: []
   }),
-  layoutType: z.enum([
-    "center_focused",
-    "split_horizontal",
-    "split_vertical",
-    "grid",
-    "asymmetric",
-    "border_frame"
-  ]).describe("The chosen layout structure for the final render"),
+  layoutType: z.string().optional().default("master_marketing").describe("Layout type — always uses the master marketing template"),
   imageRequirements: z.object({
-    needsBackground: z.boolean().describe("Whether the poster requires a background image"),
-    needsCutout: z.boolean().describe("Whether the poster requires a subject cutout image (no background)"),
-    description: z.string().describe("Description of the ideal image(s) needed")
+    needsBackground: z.boolean().optional().default(true).describe("Whether the poster requires a background image"),
+    needsCutout: z.boolean().optional().default(false).describe("Whether the poster requires a cutout image"),
+    description: z.string().optional().default("Professional relevant background image").describe("Description of the ideal image(s) needed")
+  }).default({
+    needsBackground: true,
+    needsCutout: false,
+    description: "Professional relevant background image"
   })
 });
 

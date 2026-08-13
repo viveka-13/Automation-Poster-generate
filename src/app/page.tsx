@@ -3,138 +3,398 @@ import {
   Sparkles,
   Palette,
   Zap,
-  Shield,
   ArrowRight,
-  Layers,
-  Globe,
   Download,
 } from "lucide-react";
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen flex flex-col">
+    <div
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        backgroundColor: "var(--color-bg)",
+        color: "var(--color-text)",
+      }}
+    >
       {/* ── Navigation ── */}
-      <nav className="sticky top-0 z-50 glass border-b border-[var(--color-border)]">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-white" />
+      <nav
+        className="glass"
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 50,
+          width: "100%",
+          borderBottom: "1px solid var(--color-border)",
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 1200,
+            marginLeft: "auto",
+            marginRight: "auto",
+            paddingLeft: 24,
+            paddingRight: 24,
+            boxSizing: "border-box",
+            height: 64,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div
+              className="bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)]"
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Sparkles style={{ width: 16, height: 16, color: "white" }} />
             </div>
-            <span className="text-lg font-bold text-[var(--color-text)]">
+            <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em" }}>
               AI Poster Generator
             </span>
           </div>
-          <div className="flex items-center gap-4">
+          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
             <Link
               href="/login"
-              className="text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text)] transition-colors"
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: "var(--color-text-secondary)",
+                textDecoration: "none",
+              }}
             >
               Sign In
             </Link>
             <Link
               href="/signup"
               id="nav-get-started"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--color-primary)] text-white text-sm font-medium hover:bg-[var(--color-primary-hover)] transition-all duration-200 shadow-md hover:shadow-lg"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "6px 14px",
+                borderRadius: 8,
+                backgroundColor: "var(--color-primary)",
+                color: "white",
+                fontSize: 13,
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
             >
               Get Started
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight style={{ width: 14, height: 14 }} />
             </Link>
           </div>
         </div>
       </nav>
 
       {/* ── Hero Section ── */}
-      <section className="relative overflow-hidden py-24 lg:py-32">
+      <section
+        style={{
+          position: "relative",
+          overflow: "hidden",
+          paddingTop: 100,
+          paddingBottom: 80,
+          width: "100%",
+        }}
+      >
         {/* Background decorations */}
-        <div className="absolute inset-0 -z-10">
-          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[var(--color-primary)] opacity-[0.06] rounded-full blur-3xl" />
-          <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-[var(--color-secondary)] opacity-[0.06] rounded-full blur-3xl" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[var(--color-accent)] opacity-[0.03] rounded-full blur-3xl" />
+        <div style={{ position: "absolute", inset: 0, zIndex: -1 }}>
+          <div
+            style={{
+              position: "absolute",
+              top: "25%",
+              left: "25%",
+              width: 320,
+              height: 320,
+              backgroundColor: "var(--color-primary)",
+              opacity: 0.05,
+              borderRadius: "50%",
+              filter: "blur(80px)",
+            }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              bottom: "25%",
+              right: "25%",
+              width: 320,
+              height: 320,
+              backgroundColor: "var(--color-secondary)",
+              opacity: 0.05,
+              borderRadius: "50%",
+              filter: "blur(80px)",
+            }}
+          />
         </div>
 
-        <div className="max-w-5xl mx-auto px-6 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--color-primary-subtle)] text-[var(--color-primary)] text-sm font-medium mb-8 animate-fade-in">
-            <Sparkles className="w-4 h-4" />
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 1200,
+            marginLeft: "auto",
+            marginRight: "auto",
+            paddingLeft: 24,
+            paddingRight: 24,
+            boxSizing: "border-box",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            textAlign: "center",
+          }}
+        >
+          <div
+            className="animate-fade-in"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "4px 12px",
+              borderRadius: 9999,
+              backgroundColor: "var(--color-primary-subtle)",
+              color: "var(--color-primary)",
+              fontSize: 12,
+              fontWeight: 600,
+              marginBottom: 32,
+            }}
+          >
+            <Sparkles style={{ width: 14, height: 14 }} />
             AI-Powered Design Platform
           </div>
 
-          <h1 className="text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.1] mb-6 animate-fade-in">
+          <h1
+            className="animate-fade-in"
+            style={{
+              fontSize: "clamp(2rem, 5vw, 3.5rem)",
+              fontWeight: 800,
+              letterSpacing: "-0.02em",
+              lineHeight: 1.1,
+              marginBottom: 24,
+              maxWidth: 900,
+              marginLeft: "auto",
+              marginRight: "auto",
+              textAlign: "center",
+            }}
+          >
             Give me the content.{" "}
             <span className="gradient-text">The AI handles the design.</span>
           </h1>
 
-          <p className="text-xl text-[var(--color-text-secondary)] max-w-2xl mx-auto mb-10 animate-fade-in" style={{ animationDelay: "100ms" }}>
-            Create professional posters in seconds. Just describe what you need,
-            select your brand, and let AI generate stunning, print-ready designs
-            with your exact text and logo.
+          <p
+            className="animate-fade-in"
+            style={{
+              fontSize: "clamp(0.95rem, 1.5vw, 1.125rem)",
+              color: "var(--color-text-secondary)",
+              maxWidth: 600,
+              marginLeft: "auto",
+              marginRight: "auto",
+              marginBottom: 40,
+              lineHeight: 1.6,
+              textAlign: "center",
+            }}
+          >
+            Create professional posters in seconds with your exact content and brand.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fade-in" style={{ animationDelay: "200ms" }}>
+          <div
+            className="animate-fade-in"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 14,
+            }}
+          >
             <Link
               href="/signup"
               id="hero-create-poster"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-[var(--color-primary)] text-white font-semibold text-lg hover:bg-[var(--color-primary-hover)] transition-all duration-200 shadow-lg hover:shadow-xl animate-pulse-glow"
+              className="animate-pulse-glow"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+                padding: "12px 24px",
+                borderRadius: 8,
+                backgroundColor: "var(--color-primary)",
+                color: "white",
+                fontWeight: 600,
+                fontSize: 14,
+                textDecoration: "none",
+                boxShadow: "0 4px 14px rgba(0,0,0,0.1)",
+              }}
             >
-              <Zap className="w-5 h-5" />
+              <Zap style={{ width: 16, height: 16 }} />
               Create Your First Poster
             </Link>
             <Link
-              href="#features"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl border border-[var(--color-border)] text-[var(--color-text)] font-medium text-lg hover:bg-[var(--color-bg-subtle)] transition-all duration-200"
+              href="#how-it-works"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+                padding: "12px 24px",
+                borderRadius: 8,
+                border: "1px solid var(--color-border)",
+                color: "var(--color-text)",
+                fontWeight: 600,
+                fontSize: 14,
+                textDecoration: "none",
+              }}
             >
               See How It Works
-              <ArrowRight className="w-5 h-5" />
+              <ArrowRight style={{ width: 16, height: 16 }} />
             </Link>
           </div>
         </div>
       </section>
 
       {/* ── How It Works ── */}
-      <section className="py-20 bg-[var(--color-bg-subtle)]">
-        <div className="max-w-6xl mx-auto px-6">
-          <h2 className="text-3xl font-bold text-center mb-4">
-            How It Works
-          </h2>
-          <p className="text-[var(--color-text-secondary)] text-center mb-16 max-w-xl mx-auto">
-            Three simple steps from idea to professional poster.
-          </p>
+      <section
+        id="how-it-works"
+        style={{
+          paddingTop: 80,
+          paddingBottom: 80,
+          width: "100%",
+          backgroundColor: "var(--color-bg-subtle)",
+          borderTop: "1px solid var(--color-border)",
+          borderBottom: "1px solid var(--color-border)",
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 1200,
+            marginLeft: "auto",
+            marginRight: "auto",
+            paddingLeft: 24,
+            paddingRight: 24,
+            boxSizing: "border-box",
+          }}
+        >
+          {/* Section Header — centered */}
+          <div
+            style={{
+              textAlign: "center",
+              marginBottom: 56,
+            }}
+          >
+            <h2
+              style={{
+                fontSize: "clamp(1.5rem, 3vw, 1.875rem)",
+                fontWeight: 700,
+                letterSpacing: "-0.01em",
+                marginBottom: 12,
+                textAlign: "center",
+              }}
+            >
+              How It Works
+            </h2>
+            <p
+              style={{
+                color: "var(--color-text-secondary)",
+                fontSize: 14,
+                textAlign: "center",
+                maxWidth: 500,
+                marginLeft: "auto",
+                marginRight: "auto",
+              }}
+            >
+              Three simple steps from idea to professional poster.
+            </p>
+          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {/* Cards Grid */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+              gap: 24,
+              width: "100%",
+            }}
+          >
             {[
               {
                 step: "01",
                 title: "Describe Your Poster",
-                description:
-                  "Write what you need in plain English or Telugu. The AI understands purpose, audience, and visual direction automatically.",
-                icon: <Sparkles className="w-6 h-6" />,
+                description: "Describe your idea. AI handles the design.",
+                icon: <Sparkles style={{ width: 20, height: 20 }} />,
               },
               {
                 step: "02",
                 title: "Select Your Brand",
-                description:
-                  "Choose from your saved brands. Logo, colors, and style are applied automatically — no re-uploading needed.",
-                icon: <Palette className="w-6 h-6" />,
+                description: "Pick your brand. Your logo and style apply automatically.",
+                icon: <Palette style={{ width: 20, height: 20 }} />,
               },
               {
                 step: "03",
                 title: "Download & Share",
-                description:
-                  "Get a professional, print-ready poster with exact text, proper typography, and your brand identity in seconds.",
-                icon: <Download className="w-6 h-6" />,
+                description: "Download a polished, print-ready poster in seconds.",
+                icon: <Download style={{ width: 20, height: 20 }} />,
               },
             ].map((item) => (
               <div
                 key={item.step}
-                className="relative p-8 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)] hover:border-[var(--color-primary)] hover:shadow-lg transition-all duration-300 group"
+                style={{
+                  position: "relative",
+                  padding: "28px 28px",
+                  borderRadius: 12,
+                  backgroundColor: "var(--color-surface)",
+                  border: "1px solid var(--color-border)",
+                  transition: "all 0.3s ease",
+                }}
+                className="group hover:border-[var(--color-primary)] hover:shadow-md"
               >
-                <span className="absolute top-6 right-6 text-5xl font-black text-[var(--color-bg-muted)] group-hover:text-[var(--color-primary-subtle)] transition-colors">
+                <span
+                  style={{
+                    position: "absolute",
+                    top: 24,
+                    right: 24,
+                    fontSize: 40,
+                    fontWeight: 900,
+                    color: "var(--color-bg-muted)",
+                    transition: "color 0.3s",
+                  }}
+                  className="group-hover:text-[var(--color-primary-subtle)]"
+                >
                   {item.step}
                 </span>
-                <div className="w-12 h-12 rounded-xl bg-[var(--color-primary-subtle)] text-[var(--color-primary)] flex items-center justify-center mb-5">
+                <div
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 8,
+                    backgroundColor: "var(--color-primary-subtle)",
+                    color: "var(--color-primary)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginBottom: 20,
+                  }}
+                >
                   {item.icon}
                 </div>
-                <h3 className="text-xl font-semibold mb-3">{item.title}</h3>
-                <p className="text-[var(--color-text-secondary)] leading-relaxed">
+                <h3 style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>
+                  {item.title}
+                </h3>
+                <p
+                  style={{
+                    fontSize: 14,
+                    color: "var(--color-text-secondary)",
+                    lineHeight: 1.6,
+                  }}
+                >
                   {item.description}
                 </p>
               </div>
@@ -143,104 +403,119 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── Features ── */}
-      <section id="features" className="py-20">
-        <div className="max-w-6xl mx-auto px-6">
-          <h2 className="text-3xl font-bold text-center mb-4">
-            Why AI Poster Generator?
-          </h2>
-          <p className="text-[var(--color-text-secondary)] text-center mb-16 max-w-xl mx-auto">
-            Built for speed, quality, and brand consistency.
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[
-              {
-                icon: <Sparkles className="w-5 h-5" />,
-                title: "AI Creative Director",
-                description:
-                  "AI analyzes your content and determines purpose, audience, colors, typography, layout, and visual direction.",
-              },
-              {
-                icon: <Shield className="w-5 h-5" />,
-                title: "Pixel-Perfect Text",
-                description:
-                  "All text, numbers, dates, prices, and CTAs are rendered deterministically — never garbled by image AI.",
-              },
-              {
-                icon: <Palette className="w-5 h-5" />,
-                title: "Brand Consistency",
-                description:
-                  "Save your brand profile once. Logo, colors, and fonts are applied automatically to every poster.",
-              },
-              {
-                icon: <Layers className="w-5 h-5" />,
-                title: "Multiple Variations",
-                description:
-                  "Generate 3-5 genuinely different design directions. Not just color swaps — different layouts and compositions.",
-              },
-              {
-                icon: <Globe className="w-5 h-5" />,
-                title: "Multilingual",
-                description:
-                  "Full support for English and Telugu text with proper font rendering and typography.",
-              },
-              {
-                icon: <Zap className="w-5 h-5" />,
-                title: "Instant Generation",
-                description:
-                  "From description to downloadable poster in seconds. Perfect for urgent promotions and flash sales.",
-              },
-            ].map((feature) => (
-              <div
-                key={feature.title}
-                className="p-6 rounded-xl border border-[var(--color-border)] hover:border-[var(--color-primary)] hover:shadow-md transition-all duration-300 group"
-              >
-                <div className="w-10 h-10 rounded-lg bg-[var(--color-primary-subtle)] text-[var(--color-primary)] flex items-center justify-center mb-4 group-hover:bg-[var(--color-primary)] group-hover:text-white transition-all duration-300">
-                  {feature.icon}
-                </div>
-                <h3 className="font-semibold text-lg mb-2">{feature.title}</h3>
-                <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
-                  {feature.description}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ── CTA Section ── */}
-      <section className="py-20 bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)]">
-        <div className="max-w-3xl mx-auto px-6 text-center">
-          <h2 className="text-3xl sm:text-4xl font-bold text-white mb-4">
+      <section
+        className="bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)]"
+        style={{
+          paddingTop: 72,
+          paddingBottom: 72,
+          width: "100%",
+          marginTop: 0,
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 1200,
+            marginLeft: "auto",
+            marginRight: "auto",
+            paddingLeft: 24,
+            paddingRight: 24,
+            boxSizing: "border-box",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            textAlign: "center",
+          }}
+        >
+          <h2
+            style={{
+              fontSize: "clamp(1.5rem, 3vw, 1.875rem)",
+              fontWeight: 700,
+              color: "white",
+              marginBottom: 12,
+              textAlign: "center",
+            }}
+          >
             Ready to create your first poster?
           </h2>
-          <p className="text-white/80 text-lg mb-8">
+          <p
+            style={{
+              color: "rgba(255,255,255,0.8)",
+              fontSize: 15,
+              marginBottom: 32,
+              textAlign: "center",
+            }}
+          >
             Set up your brand in 2 minutes. Generate unlimited posters with AI.
           </p>
           <Link
             href="/signup"
             id="cta-get-started"
-            className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-white text-[var(--color-primary)] font-semibold text-lg hover:bg-white/90 transition-all duration-200 shadow-lg"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "12px 24px",
+              borderRadius: 8,
+              backgroundColor: "white",
+              color: "var(--color-primary)",
+              fontWeight: 600,
+              fontSize: 14,
+              textDecoration: "none",
+              boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
+            }}
           >
             Get Started Free
-            <ArrowRight className="w-5 h-5" />
+            <ArrowRight style={{ width: 16, height: 16 }} />
           </Link>
         </div>
       </section>
 
       {/* ── Footer ── */}
-      <footer className="py-8 border-t border-[var(--color-border)]">
-        <div className="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-md bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-white" />
+      <footer
+        style={{
+          paddingTop: 24,
+          paddingBottom: 24,
+          borderTop: "1px solid var(--color-border)",
+          width: "100%",
+          marginTop: "auto",
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 1200,
+            marginLeft: "auto",
+            marginRight: "auto",
+            paddingLeft: 24,
+            paddingRight: 24,
+            boxSizing: "border-box",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 16,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div
+              className="bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)]"
+              style={{
+                width: 26,
+                height: 26,
+                borderRadius: 6,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Sparkles style={{ width: 14, height: 14, color: "white" }} />
             </div>
-            <span className="font-semibold text-sm">AI Poster Generator</span>
+            <span style={{ fontWeight: 700, fontSize: 13 }}>AI Poster Generator</span>
           </div>
-          <p className="text-sm text-[var(--color-text-muted)]">
-            &copy; {new Date().getFullYear()} AI Poster Generator. All rights
-            reserved.
+          <p style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
+            &copy; {new Date().getFullYear()} AI Poster Generator. All rights reserved.
           </p>
         </div>
       </footer>

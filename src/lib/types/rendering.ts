@@ -13,6 +13,7 @@ export interface RenderPosterInput {
     accentColor: string;
     website?: string;
     phone?: string;
+    email?: string;
   };
   /** Absolute URL of the logo image. */
   logoUrl?: string;

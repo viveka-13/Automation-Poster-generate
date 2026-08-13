@@ -5,7 +5,7 @@ import { Menu, Bell, Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 
-export function Topbar() {
+export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const [isDark, setIsDark] = useState(false);
 
   const toggleTheme = () => {
@@ -21,7 +21,7 @@ export function Topbar() {
     <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-6 bg-[var(--color-bg)]/80 backdrop-blur-md border-b border-[var(--color-border)]">
       {/* Mobile Menu Button */}
       <div className="flex items-center md:hidden">
-        <Button variant="ghost" size="icon" className="mr-2">
+        <Button variant="ghost" size="icon" className="mr-2" onClick={onMenuClick}>
           <Menu className="w-5 h-5" />
         </Button>
       </div>

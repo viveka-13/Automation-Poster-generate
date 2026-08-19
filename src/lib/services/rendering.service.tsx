@@ -216,7 +216,7 @@ export async function renderPoster(jobId: string): Promise<void> {
       }
     } catch(e) {}
 
-    const input: RenderPosterInput = {
+    const rawInput: RenderPosterInput = {
       jobId,
       generationId: genRow.id,
       width: dims.width,
@@ -235,7 +235,23 @@ export async function renderPoster(jobId: string): Promise<void> {
       designSpec: specRow.specification,
     };
 
-    // Update progress
+    // Update progress: Validating
+    await supabase
+      .from("poster_jobs")
+      .update({ progress_percent: 65, progress_message: "Validating content and layout…" })
+      .eq("id", jobId);
+
+    // Validate and auto-repair input
+    const { validatePosterInput } = await import('@/lib/render/validation/poster-validator');
+    const validation = validatePosterInput(rawInput);
+    
+    if (validation.errors.length > 0) {
+      console.warn(`[RenderingService] Validation caught errors: ${validation.errors.join(", ")}. Auto-repaired.`);
+    }
+    
+    const input = validation.repairedInput || rawInput;
+
+    // Update progress: Rendering
     await supabase
       .from("poster_jobs")
       .update({ progress_percent: 70, progress_message: "Compositing poster layout…" })

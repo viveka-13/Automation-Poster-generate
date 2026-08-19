@@ -18,7 +18,8 @@ const serverEnvSchema = z.object({
   PEXELS_API_KEY: z.string().optional().default(''),
 
   // AI Image Generation
-  IMAGE_GEN_PROVIDER: z.enum(['openai', 'stability']).default('openai'),
+  IMAGE_GEN_PROVIDER: z.enum(['openai', 'stability', 'higgsfield']).default('openai'),
+  HIGGSFIELD_API_KEY: z.string().optional().default(''),
 
   // Cloudinary (optional)
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(''),
@@ -57,6 +58,7 @@ export function getServerEnv() {
     AI_PROVIDER: process.env.AI_PROVIDER,
     PEXELS_API_KEY: process.env.PEXELS_API_KEY,
     IMAGE_GEN_PROVIDER: process.env.IMAGE_GEN_PROVIDER,
+    HIGGSFIELD_API_KEY: process.env.HIGGSFIELD_API_KEY,
     CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
     CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
     CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,

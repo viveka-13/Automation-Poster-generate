@@ -74,6 +74,25 @@ export async function generatePosterAction(formData: FormData) {
 
     // 5. Run AI Creative Director Analysis
     try {
+      // 5a. OpenAI Creative Brief
+      const { OpenAIProvider } = await import("@/lib/ai/openai");
+      const openAiProvider = new OpenAIProvider();
+      
+      // Update job status
+      await supabase.from('poster_jobs').update({ progress_message: 'OpenAI is generating the creative brief...' }).eq('id', job.id);
+      const creativeBrief = await openAiProvider.generateCreativeBrief(content, brand);
+
+      // 5b. Fetch recent templates to ensure diversity
+      const { data: recentSpecs } = await supabase
+        .from('design_specifications')
+        .select('specification')
+        .order('created_at', { ascending: false })
+        .limit(3);
+      
+      const recentTemplates = recentSpecs?.map(s => (s.specification as any)?.layoutType).filter(Boolean) || [];
+
+      // 5c. Gemini Design Spec
+      await supabase.from('poster_jobs').update({ progress_message: 'Gemini is planning the layout...' }).eq('id', job.id);
       const aiProvider = new GeminiProvider();
       
       // Retry up to 3 times with exponential backoff — handles 503 overload + malformed JSON
@@ -82,7 +101,19 @@ export async function generatePosterAction(formData: FormData) {
       let lastAiError: unknown;
       for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
         try {
-          designSpec = await aiProvider.generateDesignSpec(content, brand, platform);
+          designSpec = await aiProvider.generateDesignSpec(creativeBrief, brand, platform, recentTemplates);
+          
+          // 5d. Design Quality Gate (Heuristic Checks)
+          if (designSpec.content.headline && designSpec.content.headline.length > 80) {
+            throw new Error("Headline is too long for professional layouts.");
+          }
+          if (designSpec.content.body && designSpec.content.body.length > 250) {
+            throw new Error("Body copy is too long.");
+          }
+          if (designSpec.content.features && designSpec.content.features.length > 4) {
+            throw new Error("Too many features. Max is 4.");
+          }
+
           break; // success
         } catch (retryErr) {
           lastAiError = retryErr;
@@ -120,7 +151,8 @@ export async function generatePosterAction(formData: FormData) {
 
       if (specError) throw new Error("Failed to save design spec: " + specError.message);
 
-      // 6. Image Search Phase
+      // 6. Image Generation/Search Phase
+      await supabase.from('poster_jobs').update({ progress_message: 'Sourcing hero image...' }).eq('id', job.id);
       const selectedImages: Array<{
         url: string;
         source: string;
@@ -131,30 +163,78 @@ export async function generatePosterAction(formData: FormData) {
       let needsAiGeneration = false;
 
       if (designSpec.imageRequirements.needsBackground || designSpec.imageRequirements.needsCutout) {
+        let imageAcquired = false;
+
+        // Step A: Attempt AI Image Generation if Higgsfield is configured
         try {
-          const { PexelsProvider } = await import("@/lib/images/pexels");
-          const { ImageSearchService } = await import("@/lib/services/image-search.service");
-          
-          const pexelsProvider = new PexelsProvider();
-          const imageSearchService = new ImageSearchService(pexelsProvider);
+          const { getServerEnv } = await import('@/config/env');
+          const env = getServerEnv();
 
-          const bestImage = await imageSearchService.findBestImage(designSpec);
+          if (env.IMAGE_GEN_PROVIDER === 'higgsfield' && env.HIGGSFIELD_API_KEY) {
+            try {
+              console.log('[Image Phase] Attempting Higgsfield AI generation...');
+              const { HiggsfieldProvider } = await import('@/lib/images/higgsfield');
+              const higgsfield = new HiggsfieldProvider(env.HIGGSFIELD_API_KEY);
 
-          if (bestImage) {
-            selectedImages.push({
-              url: bestImage.url,
-              source: 'pexels',
-              photographer: bestImage.photographer,
-              pexels_id: bestImage.id,
-              role: designSpec.imageRequirements.needsBackground ? 'background' : 'hero'
-            });
-          } else {
-            // Fallback state if no image found
-            needsAiGeneration = true;
+              // Use AbortController to enforce a 15-second timeout
+              const controller = new AbortController();
+              const timeout = setTimeout(() => controller.abort(), 15000);
+
+              try {
+                const generated = await higgsfield.generate({
+                  prompt: designSpec.imageRequirements.description,
+                  negative_prompt: creativeBrief.negativePrompt ?? undefined
+                });
+
+                selectedImages.push({
+                  url: generated.url,
+                  source: 'higgsfield',
+                  role: designSpec.imageRequirements.needsBackground ? 'background' : 'hero'
+                });
+                imageAcquired = true;
+                console.log('[Image Phase] Higgsfield image acquired successfully.');
+              } finally {
+                clearTimeout(timeout);
+              }
+            } catch (genErr) {
+              console.warn('[Image Phase] Higgsfield generation failed, falling back to Pexels:', genErr instanceof Error ? genErr.message : genErr);
+              // Continue to Pexels fallback
+            }
           }
-        } catch (imageErr) {
-          console.error("Image search failed, falling back to AI generation later:", imageErr);
-          needsAiGeneration = true; // DO NOT fail the whole pipeline
+        } catch (envErr) {
+          console.warn('[Image Phase] Could not read env for image gen provider:', envErr);
+        }
+
+        // Step B: Fallback to Pexels Stock Photography
+        if (!imageAcquired) {
+          try {
+            console.log('[Image Phase] Searching Pexels for stock photography...');
+            const { PexelsProvider } = await import("@/lib/images/pexels");
+            const { ImageSearchService } = await import("@/lib/services/image-search.service");
+            
+            const pexelsProvider = new PexelsProvider();
+            const imageSearchService = new ImageSearchService(pexelsProvider);
+
+            const bestImage = await imageSearchService.findBestImage(designSpec);
+
+            if (bestImage) {
+              selectedImages.push({
+                url: bestImage.url,
+                source: 'pexels',
+                photographer: bestImage.photographer,
+                pexels_id: bestImage.id,
+                role: designSpec.imageRequirements.needsBackground ? 'background' : 'hero'
+              });
+              imageAcquired = true;
+              console.log('[Image Phase] Pexels image acquired successfully.');
+            } else {
+              console.warn('[Image Phase] No suitable Pexels image found.');
+              needsAiGeneration = true;
+            }
+          } catch (pexelsErr) {
+            console.error("[Image Phase] Pexels search failed:", pexelsErr instanceof Error ? pexelsErr.message : pexelsErr);
+            needsAiGeneration = true; // DO NOT fail the whole pipeline
+          }
         }
       }
 

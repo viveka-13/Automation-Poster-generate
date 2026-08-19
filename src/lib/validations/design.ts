@@ -37,7 +37,11 @@ export const designSpecificationSchema = z.object({
     composition: "Full-bleed hero",
     informationHierarchy: []
   }),
-  layoutType: z.string().optional().default("master_marketing").describe("Layout type — always uses the master marketing template"),
+  // NEW FIELDS FOR MULTI-TEMPLATE ARCHITECTURE
+  layoutType: z.string().optional().default("corporate-hero").describe("The specific layout template ID to use (e.g., corporate-hero, bold-typography, full-bleed-photo)"),
+  templateVariant: z.string().optional().default("A").describe("Variant of the selected template (A, B, C)"),
+  enhancedPrompt: z.string().optional().describe("The AI-expanded creative brief based on the user's raw input"),
+  
   imageRequirements: z.object({
     needsBackground: z.boolean().optional().default(true).describe("Whether the poster requires a background image"),
     needsCutout: z.boolean().optional().default(false).describe("Whether the poster requires a cutout image"),
@@ -50,3 +54,22 @@ export const designSpecificationSchema = z.object({
 });
 
 export type DesignSpecification = z.infer<typeof designSpecificationSchema>;
+
+export const creativeBriefSchema = z.object({
+  campaignObjective: z.string(),
+  audience: z.string(),
+  headline: z.string(),
+  subheadline: z.string().nullable(),
+  offer: z.string().nullable(),
+  cta: z.string().nullable(),
+  visualConcept: z.string(),
+  photographyDirection: z.string(),
+  compositionDirection: z.string(),
+  typographyDirection: z.string(),
+  layoutDirection: z.string(),
+  imageRequirements: z.string(),
+  footerRequirements: z.string(),
+  negativePrompt: z.string().nullable(),
+});
+
+export type CreativeBrief = z.infer<typeof creativeBriefSchema>;

@@ -60,6 +60,7 @@ const sampleSpec: DesignSpecification = {
     informationHierarchy: ['Headline', 'Image', 'CTA', 'Logo'],
   },
   layoutType: 'center_focused',
+  templateVariant: 'A',
   imageRequirements: {
     needsBackground: true,
     needsCutout: false,

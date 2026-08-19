@@ -1,7 +1,9 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import { getServerEnv } from '@/config/env';
 import { AIProvider } from './provider';
-import { DesignSpecification, designSpecificationSchema } from '@/lib/validations/design';
+import { DesignSpecification, designSpecificationSchema, CreativeBrief } from '@/lib/validations/design';
+import { AVAILABLE_TEMPLATE_IDS } from '@/lib/render/templates/index';
+import { buildMasterSystemPrompt } from './master-prompt';
 
 export class GeminiProvider implements AIProvider {
   private ai: GoogleGenAI;
@@ -16,16 +18,36 @@ export class GeminiProvider implements AIProvider {
   }
 
   async generateDesignSpec(
-    content: string, 
+    creativeBrief: CreativeBrief, 
     brandContext: Record<string, unknown>, 
-    platform: string
+    platform: string,
+    recentTemplates: string[] = []
   ): Promise<DesignSpecification> {
-    const prompt = `
-You are an expert Creative Director and Senior Graphic Designer. 
-Your task is to analyze the user's request and their brand identity, and output a highly structured design specification for an automated poster rendering system.
+    const templatesStr = AVAILABLE_TEMPLATE_IDS.map(id => `"${id}"`).join(", ");
+    
+    const penaltyStr = recentTemplates.length > 0 
+      ? `\nRECENT TEMPLATES USED (AVOID THESE TO ENSURE DIVERSITY): \n${recentTemplates.join(", ")}\n` 
+      : "";
 
-USER'S CONTENT REQUEST:
-${content}
+    // Build the master system instruction with available templates
+    const systemInstruction = buildMasterSystemPrompt(AVAILABLE_TEMPLATE_IDS);
+
+    // The user-facing prompt contains the Creative Brief, platform, brand identity, and the JSON schema.
+    const prompt = `
+CREATIVE BRIEF (FROM CREATIVE DIRECTOR):
+Campaign Objective: ${creativeBrief.campaignObjective}
+Audience: ${creativeBrief.audience}
+Visual Concept: ${creativeBrief.visualConcept}
+Typography: ${creativeBrief.typographyDirection}
+Composition: ${creativeBrief.compositionDirection}
+Photography: ${creativeBrief.photographyDirection}
+Negative Prompt: ${creativeBrief.negativePrompt || 'None'}
+
+TEXT CONTENT:
+Headline: ${creativeBrief.headline}
+Subheadline: ${creativeBrief.subheadline || 'None'}
+Offer: ${creativeBrief.offer || 'None'}
+CTA: ${creativeBrief.cta || 'None'}
 
 PLATFORM / DIMENSIONS:
 ${platform}
@@ -37,15 +59,15 @@ Description: ${brandContext.description || 'Not provided'}
 Primary Color: ${brandContext.primary_color || 'Not provided'}
 Secondary Color: ${brandContext.secondary_color || 'Not provided'}
 Accent Color: ${brandContext.accent_color || 'Not provided'}
-
-CRITICAL INSTRUCTION: You MUST output ONLY valid JSON matching this exact structure. Do not include any other text.
+${penaltyStr}
+OUTPUT JSON SCHEMA (respond with ONLY this structure):
 {
   "content": {
     "headline": "Main headline (5-8 words max)",
     "subheadline": "Supporting text (8-12 words max)",
-    "offer": "Short offer text like '30% OFF' (1-3 words max)",
+    "offer": "Short offer text like '30% OFF' (1-4 words max, omit if not applicable)",
     "cta": "Button text like 'SHOP NOW' (1-3 words max)",
-    "body": "Short description (2-3 short lines, max 160 characters)",
+    "body": "Short description (max 160 characters)",
     "features": [
       { 
         "title": "Feature title (3-5 words max)", 
@@ -54,41 +76,72 @@ CRITICAL INSTRUCTION: You MUST output ONLY valid JSON matching this exact struct
     ]
   },
   "design": {
-    "purpose": "Promote sale",
+    "purpose": "Campaign objective",
     "audience": "Target demographic",
-    "industry": "Retail",
+    "industry": "Industry",
     "theme": "Modern",
-    "mood": "Energetic",
+    "mood": "Professional",
     "visualStyle": "Clean",
-    "colorPalette": ["#000000"],
-    "visualKeywords": ["keyword1", "keyword2"],
-    "typographyStyle": "Bold",
-    "composition": "Centered",
-    "informationHierarchy": ["Headline", "Image"]
+    "colorPalette": ["#hex1", "#hex2"],
+    "visualKeywords": ["keyword1", "keyword2", "keyword3"],
+    "typographyStyle": "Bold Sans-Serif",
+    "composition": "Layout description",
+    "informationHierarchy": ["Headline", "Image", "CTA"]
   },
-  "layoutType": "center_focused",
+  "layoutType": "one of: [${templatesStr}]",
+  "templateVariant": "A",
+  "enhancedPrompt": "The creative brief summary",
   "imageRequirements": {
     "needsBackground": true,
     "needsCutout": false,
-    "description": "Description of the required background image"
+    "description": "Specific description of the required image for Pexels search, carrying over from the brief"
   }
 }
 `;
 
-    const response = await this.ai.models.generateContent({
-      model: 'gemini-flash-latest',
-      contents: prompt,
-      config: {
-        systemInstruction: "You are an AI that strictly returns concise JSON. NEVER loop or repeat phrases. Keep all strings short. STRICT LIMITS: Headline (5-8 words), Subheadline (8-12 words), Body/Description (max 160 chars), Features (exactly 4 items, titles 3-5 words, descriptions 8-12 words), CTA (1-3 words).",
-        maxOutputTokens: 2000,
-        temperature: 0.2,
-        responseMimeType: "application/json"
-      }
-    });
+    // Model fallback chain — if one is overloaded, try the next
+    const MODELS = [
+      'gemini-3.6-flash',
+      'gemini-3.5-flash',
+      'gemini-flash-latest',
+    ];
 
-    const parsed = this.extractAndParseJson(response.text);
-    const validated = designSpecificationSchema.parse(parsed);
-    return validated;
+    let lastError: unknown;
+
+    for (const model of MODELS) {
+      try {
+        console.log(`[GeminiProvider] Trying model: ${model}`);
+        const response = await this.ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            systemInstruction,
+            maxOutputTokens: 2000,
+            temperature: 0.4,
+            responseMimeType: "application/json"
+          }
+        });
+
+        const parsed = this.extractAndParseJson(response.text);
+        const validated = designSpecificationSchema.parse(parsed);
+        console.log(`[GeminiProvider] Success with model: ${model}`);
+        return validated;
+      } catch (err) {
+        lastError = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        const is503 = msg.includes('503') || msg.includes('UNAVAILABLE') || msg.includes('overloaded') || msg.includes('high demand');
+        
+        if (is503) {
+          console.warn(`[GeminiProvider] Model ${model} is overloaded, trying next fallback...`);
+          continue; // Try next model
+        }
+        // Non-503 error (e.g. bad JSON) — don't try another model, throw immediately
+        throw err;
+      }
+    }
+
+    // All models failed
+    throw lastError ?? new Error('All Gemini models are currently overloaded. Please try again in a few minutes.');
   }
 
   /**
@@ -147,7 +200,6 @@ CRITICAL INSTRUCTION: You MUST output ONLY valid JSON matching this exact struct
       return JSON.parse(text) as Record<string, unknown>;
     } catch {
       // 6. Second-pass: more aggressive cleanup
-      // Replace single quotes used as string delimiters (rare but happens)
       // Remove any non-printable chars globally
       text = text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "");
 

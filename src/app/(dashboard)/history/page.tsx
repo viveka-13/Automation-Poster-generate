@@ -1,9 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Clock, CheckCircle2, XCircle, Image as ImageIcon, Loader2, Download, ExternalLink } from "lucide-react";
+import { Clock, CheckCircle2, XCircle, Image as ImageIcon, Loader2, Download, ExternalLink, RefreshCw, Sparkles, LayoutTemplate } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 export const metadata = {
   title: "History | Poster AI",
@@ -18,6 +19,9 @@ interface PosterJob {
   created_at: string;
   brand_id: string;
   brands?: { name: string } | null;
+  design_specifications?: Array<{
+    specification: any;
+  }> | null;
   poster_generations?: Array<{
     id: string;
     thumbnail_url?: string | null;
@@ -49,6 +53,9 @@ export default async function HistoryPage() {
       brands (
         name
       ),
+      design_specifications (
+        specification
+      ),
       poster_generations (
         id,
         thumbnail_url,
@@ -75,10 +82,18 @@ export default async function HistoryPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 animate-fade-in w-full">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text)]">Generation History</h1>
-        <p className="text-[var(--color-text-secondary)]">View and manage your previously generated posters.</p>
+    <div className="flex flex-col gap-6 animate-fade-in w-full pb-12">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text)]">Generation History</h1>
+          <p className="text-[var(--color-text-secondary)]">View and manage your previously generated posters.</p>
+        </div>
+        <Link href="/create">
+          <Button className="gap-2">
+            <Sparkles className="w-4 h-4" />
+            New Poster
+          </Button>
+        </Link>
       </div>
 
       {!jobs || jobs.length === 0 ? (
@@ -88,13 +103,16 @@ export default async function HistoryPage() {
               <ImageIcon className="w-8 h-8 text-[var(--color-primary)]" />
             </div>
             <h3 className="text-lg font-semibold text-[var(--color-text)] mb-2">No posters generated yet</h3>
-            <p className="text-[var(--color-text-secondary)] max-w-sm">
+            <p className="text-[var(--color-text-secondary)] max-w-sm mb-6">
               Head over to the Create Poster page to generate your first AI-designed marketing poster.
             </p>
+            <Link href="/create">
+              <Button>Create your first poster</Button>
+            </Link>
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {(jobs as unknown as PosterJob[]).map((job) => {
             const isCompleted = job.status === "completed";
             const isFailed = job.status === "failed";
@@ -106,6 +124,13 @@ export default async function HistoryPage() {
             const generation = job.poster_generations && job.poster_generations.length > 0 
               ? job.poster_generations[0] 
               : null;
+              
+            const designSpec = job.design_specifications && job.design_specifications.length > 0
+              ? job.design_specifications[0].specification
+              : null;
+              
+            const templateName = designSpec?.layoutType || "corporate-hero";
+            const enhancedPrompt = designSpec?.enhancedPrompt || "";
               
             const hasFinalUrl = generation && generation.final_url;
             const badgeVariant = isCompleted ? "success" : isFailed ? "error" : "primary";
@@ -151,7 +176,7 @@ export default async function HistoryPage() {
                   )}
                   
                   {/* Status badge */}
-                  <div className="absolute top-3 right-3">
+                  <div className="absolute top-3 right-3 flex flex-col items-end gap-2">
                     <Badge variant={badgeVariant as "success" | "error" | "primary"} className="shadow-sm">
                       {isCompleted ? (
                         <span className="flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Ready</span>
@@ -162,6 +187,16 @@ export default async function HistoryPage() {
                       )}
                     </Badge>
                   </div>
+                  
+                  {/* Template badge */}
+                  {designSpec && (
+                    <div className="absolute bottom-3 left-3 flex">
+                       <Badge variant="default" className="shadow-sm bg-black/70 text-white border-none text-[10px] uppercase font-bold py-1 px-2 rounded backdrop-blur-md">
+                        <LayoutTemplate className="w-3 h-3 mr-1.5 inline" /> 
+                        {templateName.replace(/-/g, ' ')}
+                      </Badge>
+                    </div>
+                  )}
                 </div>
                 
                 <CardHeader className="p-4 flex-1">
@@ -173,32 +208,53 @@ export default async function HistoryPage() {
                       {new Date(job.created_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <CardDescription className="line-clamp-2 text-sm text-[var(--color-text-secondary)] mb-3">
-                    &ldquo;{job.input_content}&rdquo;
+                  
+                  {/* User Prompt */}
+                  <CardDescription className="line-clamp-2 text-xs font-mono text-[var(--color-text-secondary)] mb-2 mt-1">
+                    "{job.input_content}"
                   </CardDescription>
 
-                  {/* Action buttons for completed posters */}
-                  {isCompleted && hasFinalUrl && (
-                    <div className="flex gap-2 mt-auto pt-2">
-                      <Link
-                        href={generation.final_url!}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] transition-colors"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        View
-                      </Link>
-                      <a
-                        href={generation.final_url!}
-                        download={`poster-${job.id.slice(0, 8)}.png`}
-                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-bg-muted)] transition-colors"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        Download
-                      </a>
+                  {/* AI Enhanced Prompt */}
+                  {enhancedPrompt && (
+                    <div className="mt-2 text-xs text-[var(--color-text)] leading-relaxed italic border-l-2 border-[var(--color-primary)] pl-2">
+                      <Sparkles className="w-3 h-3 inline mr-1 text-[var(--color-primary)]" />
+                      {enhancedPrompt}
                     </div>
                   )}
+
+                  {/* Action buttons */}
+                  <div className="flex gap-2 mt-auto pt-4 w-full">
+                    {isCompleted && hasFinalUrl && (
+                      <>
+                        <Link
+                          href={generation.final_url!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-center flex-1 gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          View
+                        </Link>
+                        <a
+                          href={generation.final_url!}
+                          download={`poster-${job.id.slice(0, 8)}.png`}
+                          className="flex items-center justify-center flex-1 gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-bg-muted)] transition-colors"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          Save
+                        </a>
+                      </>
+                    )}
+                    {isFailed && (
+                       <Link
+                       href={`/create?prompt=${encodeURIComponent(job.input_content)}`}
+                       className="flex items-center justify-center w-full gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-bg-muted)] transition-colors"
+                     >
+                       <RefreshCw className="w-3.5 h-3.5" />
+                       Try Again
+                     </Link>
+                    )}
+                  </div>
                 </CardHeader>
               </Card>
             );
